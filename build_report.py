@@ -10,7 +10,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EV = HERE
 REPORT_DIR = os.path.join(HERE, "report")
-REPO_URL = "https://github.com/USERNAME/llm-test-case-generation"
+REPO_URL = "https://github.com/Usefsam1360/llm-test-case-generation"
 
 BODY = ParagraphStyle("body", fontName="Times-Roman", fontSize=12, leading=18, alignment=TA_JUSTIFY, spaceAfter=8)
 H1 = ParagraphStyle("h1", fontName="Times-Bold", fontSize=12, leading=18, spaceBefore=10, spaceAfter=2, keepWithNext=1)
