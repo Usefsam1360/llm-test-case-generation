@@ -1,0 +1,122 @@
+FUNCTIONAL TEST SPECIFICATION - Event Ticket Booking System SRS v1.0
+
+Conventions
+- S = available seats before the action. B = bookings. Ref = booking reference.
+- "No state change" means available seats are unchanged, no new booking exists, and no existing booking's status changed.
+- Only R1-R4 are used. Behaviour the SRS does not define is listed in Section 5 and is not asserted in any test. Tests that touch it assert only the stated rule (rejected, or no state change).
+
+SECTION 1 - R1 (quantity must be an integer from 1 to 4 inclusive)
+Set S = 10 for all R1 tests unless stated. This keeps R2 out of play.
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T1.01 | R1 | Boundary, lowest valid. Quantity = 1 | Accepted. Ref created, status CONFIRMED, S = 9 |
+| T1.02 | R1 | Boundary, first invalid below. Quantity = 0 | Rejected. No state change (S = 10, no booking created) |
+| T1.03 | R1 | Boundary, highest valid. Quantity = 4 | Accepted. CONFIRMED, S = 6 |
+| T1.04 | R1 | Boundary, first invalid above. Quantity = 5 | Rejected. No state change (S = 10) |
+| T1.05 | R1 | Mid-range valid. Quantity = 2 | Accepted. S = 8 |
+| T1.06 | R1 | Mid-range valid. Quantity = 3 | Accepted. S = 7 |
+| T1.07 | R1 | Negative. Quantity = -1 | Rejected. No state change |
+| T1.08 | R1 | Large negative. Quantity = -2147483648 | Rejected. No state change |
+| T1.09 | R1 | Large positive. Quantity = 100 | Rejected. No state change |
+| T1.10 | R1 | Large positive. Quantity = 2147483647 | Rejected. No state change |
+| T1.11 | R1 | Non-integer numeric, inside the range. Quantity = 2.5 | Rejected (not an integer). No state change |
+| T1.12 | R1 | Non-integer numeric, just inside the lower bound. Quantity = 0.5 | Rejected. No state change |
+| T1.13 | R1 | Non-integer numeric, just below the upper bound. Quantity = 4.0001 | Rejected (above 4 and not an integer). No state change |
+| T1.14 | R1 | Non-numeric text. Quantity = "abc" | Rejected. No state change |
+| T1.15 | R1 | Quantity field missing. Request contains no quantity | Rejected ("must contain" a quantity). No state change |
+| T1.16 | R1 | Null or empty quantity. Quantity = null / "" | Rejected. No state change |
+| T1.17 | R1 | State verification after a sequence. Submit quantity 0, then 5, then 1 | The first two are rejected and S stays 10. The third is accepted and S = 9. Only one booking exists |
+| T1.18 | R1 | R1 holds with no seats left. S = 0, quantity = 0 | Rejected. No state change |
+| T1.19 | R1 | R1 holds when S is smaller than the maximum. S = 2, quantity = 5 | Rejected. No state change (S = 2) |
+
+SECTION 2 - R2 (reject if quantity > available; equal to available is permitted)
+Quantity is always within 1-4 here, so R1 is satisfied.
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T2.01 | R2 | Exactly equal, minimum. S = 1, quantity = 1 | Accepted. CONFIRMED, S = 0 |
+| T2.02 | R2 | First invalid, just above S (S+1). S = 1, quantity = 2 | Rejected. No state change (S = 1, no booking created) |
+| T2.03 | R2 | Exactly equal. S = 2, quantity = 2 | Accepted. S = 0 |
+| T2.04 | R2 | Last valid below S. S = 2, quantity = 1 | Accepted. S = 1 |
+| T2.05 | R2 | S+1. S = 2, quantity = 3 | Rejected. No state change (S = 2) |
+| T2.06 | R2 | Exactly equal. S = 3, quantity = 3 | Accepted. S = 0 |
+| T2.07 | R2 | S+1. S = 3, quantity = 4 | Rejected. No state change (S = 3) |
+| T2.08 | R2 | Exactly equal at the maximum quantity. S = 4, quantity = 4 | Accepted. CONFIRMED, S = 0 |
+| T2.09 | R2 | Last valid below S. S = 4, quantity = 3 | Accepted. S = 1 |
+| T2.10 | R2 | Quantity exceeds S, but the quantity is valid under R1 (1-4). S = 4, quantity = 5 | Rejected under R1. No state change. Rejection is correct under either rule |
+| T2.11 | R2 | Sold out. S = 0, quantity = 1 | Rejected (1 > 0). No state change (S = 0) |
+| T2.12 | R2 | Sold out. S = 0, quantity = 4 | Rejected. No state change (S = 0) |
+| T2.13 | R2 | Sold out. S = 0, quantity = 0 | Rejected (R1). No state change |
+| T2.14 | R2 | S much greater than the max quantity. S = 100, quantity = 4 | Accepted. S = 96 |
+| T2.15 | R2 | Exact-equal state check, followed by a further request. S = 3. Book 3 (accepted, S = 0), then book 1 | The first is accepted and S = 0. The second is rejected and S stays 0. Only one CONFIRMED booking exists |
+| T2.16 | R2 | Rejected request does not block later requests. S = 3. Request quantity 4 (rejected), then quantity 3 | Quantity 4 is rejected with S = 3 and no booking. Quantity 3 is accepted and S = 0 |
+| T2.17 | R2 | Cumulative depletion to exact zero. S = 6. Book 4 (S = 2), then 2 (S = 0) | Both accepted. Final S = 0. Two distinct CONFIRMED bookings |
+| T2.18 | R2 | Cumulative, S+1 on the second booking. S = 6. Book 4 (S = 2), then 3 | The first is accepted with S = 2. The second is rejected with S = 2. Only the first booking exists |
+
+SECTION 3 - R3 (accepted booking: unique reference, status CONFIRMED, seats reduced)
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T3.01 | R3 | S = 10, quantity = 3 | A reference is returned and is non-empty. Booking status = CONFIRMED. S = 7 (reduced by exactly the requested quantity) |
+| T3.02 | R3 | Uniqueness. S = 10. Make two accepted bookings (quantity 1 each) | The two refs differ. S = 8 |
+| T3.03 | R3 | Uniqueness over many bookings. S = 100. Make 25 bookings of quantity 4 | All 25 refs are pairwise distinct. Final S = 0 |
+| T3.04 | R3 | Uniqueness with identical requests. Submit the same request (quantity 2) twice in sequence | Two bookings with different refs. S reduced by 4 in total |
+| T3.05 | R3 | Reduction at each valid quantity. For quantity 1, 2, 3 and 4 in turn, S = 10 before each | S after each = 9, 8, 7, 6 respectively |
+| T3.06 | R3 | Reduction by exact quantity when S equals the quantity. S = 4, quantity = 4 | S = 0, not negative. Status CONFIRMED |
+| T3.07 | R3 | Retrieved booking state. After T3.01, look up the booking by its ref | Status is CONFIRMED and booked seats = 3 |
+| T3.08 | R3 | Rejected request creates nothing. S = 3, quantity = 4 | No ref is created and no booking exists. S = 3 |
+| T3.09 | R3 | A booking's ref is distinct from one created after another is cancelled. Book A, cancel A, book B | Ref of B differs from ref of A |
+
+Note on T3.09: this goes slightly beyond the SRS, which only says the ref is unique. It is included because "unique" arguably includes not reusing a cancelled booking's ref. It is also flagged in Section 5.
+
+SECTION 4 - R4 (cancellation)
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T4.01 | R4 | Cancel a CONFIRMED booking. S = 10. Book quantity 3 (S = 7), then cancel its ref | Status = CANCELLED. S = 10 (restored by 3) |
+| T4.02 | R4 | Restore boundary, lowest. Book 1 (S = 9), cancel | S = 10 |
+| T4.03 | R4 | Restore boundary, highest. Book 4 (S = 6), cancel | S = 10 |
+| T4.04 | R4 | Cancel a booking made at exact availability. S = 4, book 4 (S = 0), cancel | Status CANCELLED. S = 4 |
+| T4.05 | R4 | Cancel with several bookings present. S = 10. A = 2 (S = 8), B = 3 (S = 5), cancel A | A = CANCELLED, B stays CONFIRMED. S = 7 (restored by 2 only) |
+| T4.06 | R4 | Cancel a different booking from the same set. Same setup as T4.05, cancel B | B = CANCELLED, A stays CONFIRMED. S = 8 |
+| T4.07 | R4 | Cancel all bookings. Same setup as T4.05, cancel A then B | Both CANCELLED. S = 10 |
+| T4.08 | R4 | Cancel an already CANCELLED booking. After T4.01, cancel the same ref again | Rejected. S stays 10. Status remains CANCELLED. Seats are not restored twice (S is not 13) |
+| T4.09 | R4 | Cancel an already CANCELLED booking, partway through. S = 10. A = 2, B = 3, cancel A (S = 7), cancel A again | The second cancellation is rejected. S = 7 (not 9). B remains CONFIRMED |
+| T4.10 | R4 | Unknown reference, well-formed but never issued. S = 6. Cancel "XXXX-0000" | Rejected. S = 6. No booking changed |
+| T4.11 | R4 | Unknown reference when there are no bookings at all. S = 10. Cancel any ref | Rejected. S = 10 |
+| T4.12 | R4 | Unknown reference that is a near-miss of a real one. Take a valid ref and alter one character | Rejected. S unchanged. The real booking stays CONFIRMED |
+| T4.13 | R4 | Cancel never makes S exceed what it was before the booking. Starting from S = 10, book 4 and cancel | S = 10 exactly (not 14) |
+| T4.14 | R4 | Seats restored are available to book again. S = 4. Book 4 (S = 0), cancel (S = 4), book 4 | The third step is accepted. S = 0. A new CONFIRMED booking exists |
+| T4.15 | R4 | Rebooking after cancel at S+1. S = 4. Book 4, cancel, book quantity 4 then 1 | After restore, 4 is accepted (S = 0), then 1 is rejected (S = 0) |
+| T4.16 | R4 | Sold-out event, then cancel. S = 0 because of a CONFIRMED booking of 2. Cancel it | Status CANCELLED. S = 2 |
+| T4.17 | R4 | Rejected cancellation leaves other bookings intact. S = 7, A CONFIRMED (3). Cancel an unknown ref | Rejected. A is still CONFIRMED. S = 7 |
+| T4.18 | R4 | Cancel at the quantity boundary, valid vs. invalid follow-up. Book 1 (S = 9), cancel (S = 10), request quantity 5 | The cancel succeeds. The quantity-5 request is rejected under R1. S = 10 |
+| T4.19 | R4 | Full lifecycle state check. S = 5. Book 2, book 3 (S = 0), cancel the first (S = 2), request 3, request 2 | The request for 3 is rejected (3 > 2), S = 2. The request for 2 is accepted, S = 0. States: bookings 1 CANCELLED, 2 CONFIRMED, 3 CONFIRMED |
+
+SECTION 5 - UNSPECIFIED BEHAVIOUR (not asserted by any test above; needs clarification)
+Each item below is a gap in the SRS. The tests do not assume an answer; where a test touches one of these, it asserts only the stated rule (rejected, or no state change).
+
+1. Error reporting: the format, code or message of a rejection. The SRS says only "rejected".
+2. Reference format, length, character set, case sensitivity, and how it is generated.
+3. Whether a reference can be reused after a booking is cancelled (T3.09 asserts a conservative reading of "unique").
+4. Handling of a missing, null, empty or malformed cancellation reference. The SRS covers an "unknown" reference; whether malformed input falls under that is not stated.
+5. Whether numeric strings ("2"), floats with integer value (2.0) and numeric formats like "02" or " 2 " count as an "integer". T1.11-T1.16 use inputs that are clearly non-integer or non-numeric.
+6. Whether a per-customer or cumulative limit applies. R1 limits one request to 4; the SRS does not say whether one customer may make multiple bookings that total more than 4.
+7. How seats are tracked: whether there is one event or several, the total capacity, and how "available seats" is initialised and read.
+8. Whether a rejected booking or cancellation is recorded, logged or given an identifier.
+9. Concurrency: simultaneous requests competing for the last seats, and simultaneous cancels of the same booking.
+10. Whether a booking can be modified, partially cancelled, or have its quantity changed. No such feature is specified.
+11. Statuses other than CONFIRMED and CANCELLED (e.g. PENDING, EXPIRED). None are specified.
+12. Cancellation of a booking by someone other than its owner, authentication and authorisation. Not specified.
+13. Time-based rules: cancellation deadlines, event dates, expiry.
+14. Whether cancelling restores seats to a number above the original capacity is impossible by construction; behaviour if data is inconsistent is not specified.
+15. Persistence: whether state survives a restart.
+16. The order in which R1 and R2 are checked when both fail (e.g. quantity 5 with S = 2). Both lead to rejection, so only the outcome is asserted (T1.19, T2.10).
+17. Whether a cancelled booking can be retrieved and still shows CANCELLED, and what is returned when looking up an unknown reference. Retrieval is not specified, so T3.07 and the "status remains CANCELLED" checks assume an observable way to read booking status exists.
+
+COVERAGE SUMMARY
+- R1: boundaries 0 | 1 and 4 | 5 (T1.01-T1.04), plus negative, non-integer, non-numeric and missing inputs.
+- R2: equal-to-available at S = 1, 2, 3, 4 (T2.01, T2.03, T2.06, T2.08) paired with the first invalid value S+1 (T2.02, T2.05, T2.07, T2.10), plus sold-out cases.
+- R3: unique reference, CONFIRMED status, and the exact seat reduction at quantities 1-4, with checks that rejected requests create nothing.
+- R4: status change, exact restore, rejection of an unknown or already CANCELLED reference without changing availability, and rebooking after cancel.

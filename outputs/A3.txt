@@ -1,0 +1,70 @@
+FUNCTIONAL TEST CASES: Event Ticket Booking System (SRS v1.0)
+
+Assumptions: Event E has a known number of available seats (A) before each test. "Book(q)" means submit a booking request with quantity q. "Cancel(ref)" means submit a cancellation for a booking reference.
+
+R1: Quantity validation (A >= 4 unless stated)
+TC-01 | Book(1), lower boundary | Accepted; CONFIRMED; seats reduced by 1
+TC-02 | Book(2) | Accepted; seats reduced by 2
+TC-03 | Book(3) | Accepted; seats reduced by 3
+TC-04 | Book(4), upper boundary | Accepted; seats reduced by 4
+TC-05 | Book(0), just below the range | Rejected; no booking created; availability unchanged
+TC-06 | Book(5), just above the range | Rejected; availability unchanged (also with A >= 5, to show the rejection is due to R1 and not to availability)
+TC-07 | Book(-1) | Rejected; availability unchanged
+TC-08 | Book(large value, e.g. 1000 or 2147483647) | Rejected; no overflow or error; availability unchanged
+TC-09 | Book(2.5) | Rejected (quantity must be an integer)
+TC-10 | Book(2.0) | Rejected, or accepted as 2, depending on the interface. The SRS does not define this, so confirm the expected behaviour.
+TC-11 | Book("abc") | Rejected; availability unchanged
+TC-12 | Book with quantity missing, null or empty | Rejected; availability unchanged
+TC-13 | Book("2") sent as a numeric string | Behaviour is not defined by the SRS. Confirm whether it is rejected or accepted, and test whichever is decided.
+
+R2: Availability check
+TC-14 | A=10, Book(4) | Accepted; A becomes 6
+TC-15 | A=4, Book(4), equals available seats | Accepted; A becomes 0
+TC-16 | A=3, Book(4), exceeds available by 1 | Rejected; A remains 3; no booking created
+TC-17 | A=1, Book(2) | Rejected; A remains 1
+TC-18 | A=1, Book(1) | Accepted; A becomes 0
+TC-19 | A=0, Book(1), sold out | Rejected; A remains 0
+TC-20 | A=0, Book(4) | Rejected
+TC-21 | A=2, Book(2) then Book(1) | The first is accepted and A becomes 0; the second is rejected
+TC-22 | A=3, Book(3) | Accepted (equals available, and q is within 1 to 4)
+TC-23 | A=10, Book(5) | Rejected under R1, not R2 (checks that the correct rule applies)
+
+R3: Accepted booking outcome
+TC-24 | Accepted booking | Response contains a non-empty booking reference
+TC-25 | Accepted booking | Status is CONFIRMED
+TC-26 | A=10, Book(3) | Available seats are exactly 7 afterwards
+TC-27 | Make 100 or more successful bookings | All references are distinct
+TC-28 | Two identical requests (same quantity, same user) | Two separate bookings with different references; seats reduced twice
+TC-29 | Concurrent requests (two users, A=4, each Book(3)) | Exactly one is accepted; the other is rejected; A never goes negative
+TC-30 | Concurrent requests that total exactly A (A=4, two users each Book(2)) | Both accepted; A=0
+TC-31 | Concurrent requests (many, small A) | The sum of accepted quantities never exceeds the initial A; references are unique
+TC-32 | Rejected request (R1 or R2) | No reference issued; no booking record created
+TC-33 | Retrieve a booking by its reference | Returns status CONFIRMED and the booked quantity
+
+R4: Cancellation
+TC-34 | Cancel(ref) of a CONFIRMED booking for 3 seats; A=7 before | Status CANCELLED; A=10
+TC-35 | Cancel a booking made for exactly the last seats (A went to 0) | A is restored to the booked quantity
+TC-36 | Cancel the same reference a second time | Rejected; status stays CANCELLED; availability unchanged
+TC-37 | Cancel(unknown reference, e.g. "XXXX") | Rejected; availability unchanged
+TC-38 | Cancel(empty or null reference) | Rejected; availability unchanged
+TC-39 | Cancel with the wrong case, extra whitespace or a truncated valid reference | Rejected (unknown reference); availability unchanged
+TC-40 | Book(4), cancel, then Book(4) again | Seats are available again and the booking is accepted with a new reference
+TC-41 | Cancel one of several bookings | Only that booking becomes CANCELLED; the others stay CONFIRMED; A increases only by the cancelled quantity
+TC-42 | Cancel the booking, then try to book more than the restored seats | The R2 check uses the restored availability
+TC-43 | Concurrent double cancel of the same reference | Exactly one succeeds; seats are restored once only (no double restore)
+TC-44 | After cancellation, try to reuse the cancelled reference in a new booking, or confirm new references differ | The cancelled reference is not reissued (supports uniqueness)
+TC-45 | Retrieve a cancelled booking | Status CANCELLED
+
+Cross-cutting and state-consistency tests
+TC-46 | Invariant after a mixed sequence of bookings, rejections and cancellations | Available seats = initial seats minus the sum of the CONFIRMED quantities, and always lies between 0 and the initial value
+TC-47 | Seats never exceed the initial capacity after cancellations | A <= initial capacity
+TC-48 | Rejected requests of every type (R1, R2, R4) | Availability is unchanged and no side effects occur
+TC-49 | Full flow: book, verify, cancel, verify, re-cancel | Seats go 10 to 7 to 10; the re-cancel is rejected; the final state is consistent
+
+Open questions in the SRS (for the author)
+1. How are non-integer values, numeric strings and decimals such as 2.0 treated (TC-09 to TC-13)?
+2. Which error codes or messages must be returned for each rejection type?
+3. The format of the booking reference is not defined (length and character set).
+4. Is the booking reference unique across all events, or per event? The SRS does not say which event a booking belongs to, and cancellation does not require a user or ownership check.
+5. Concurrency and atomicity requirements are not stated (TC-29 to TC-31, TC-43).
+6. R3 does not say what happens to a rejected request's "status". Presumably no booking is created at all.

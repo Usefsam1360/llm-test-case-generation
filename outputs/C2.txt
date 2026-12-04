@@ -1,0 +1,94 @@
+# Functional Test Suite: Event Ticket Booking System SRS v1.0
+
+Conventions: "Seats" = available seats before the action. A "state check" means re-reading available seats, the booking record and the booking list after the action. The spec defines no event capacity, so the initial seat count is set in each precondition.
+
+## R1: Quantity must be an integer from 1 to 4 inclusive
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| R1-01 | R1 | Seats = 10; quantity = 1 (last valid value at lower bound) | Accepted. Seats = 9. |
+| R1-02 | R1 | Seats = 10; quantity = 0 (first invalid value below range) | Rejected. Seats = 10. No booking or reference is created (state expectation inferred, see U1). |
+| R1-03 | R1 | Seats = 10; quantity = 4 (last valid value at upper bound) | Accepted. Seats = 6. |
+| R1-04 | R1 | Seats = 10; quantity = 5 (first invalid value above range) | Rejected. Seats = 10. No booking is created. |
+| R1-05 | R1 | Seats = 10; quantity = 2 (nominal valid value) | Accepted. Seats = 8. |
+| R1-06 | R1 | Seats = 10; quantity = 3 (nominal valid value) | Accepted. Seats = 7. |
+| R1-07 | R1 | Seats = 10; quantity = -1 | Rejected. Seats unchanged. |
+| R1-08 | R1 | Seats = 100; quantity = 100 (far outside range, seats sufficient) | Rejected. Seats unchanged. |
+| R1-09 | R1 | Seats = 10; quantity = 2.5 (non-integer) | Rejected, because the quantity must be an integer. Seats unchanged. |
+| R1-10 | R1 | Seats = 10; quantity = 0.5 (non-integer below range) | Rejected. Seats unchanged. |
+| R1-11 | R1 | Seats = 10; quantity = 4.5 (non-integer above range) | Rejected. Seats unchanged. |
+| R1-12 | R1 | Seats = 10; quantity = "abc" (non-numeric) | Rejected. Seats unchanged. |
+| R1-13 | R1 | Seats = 10; quantity omitted, null or empty | Rejected, because a booking request must contain a quantity. Seats unchanged. |
+
+## R2: Quantity must not exceed available seats; equal to available seats is permitted
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| R2-01 | R2 | Seats = 3; quantity = 2 (last valid value below the boundary) | Accepted. Seats = 1. |
+| R2-02 | R2 | Seats = 3; quantity = 3 (exactly equal to seats) | Accepted. Seats = 0. Booking is CONFIRMED. |
+| R2-03 | R2 | Seats = 3; quantity = 4 (first invalid value, seats + 1) | Rejected. Seats = 3. No booking is created. |
+| R2-04 | R2 | Seats = 4; quantity = 4 (equal to seats, also the R1 upper bound) | Accepted. Seats = 0. |
+| R2-05 | R2 | Seats = 4; quantity = 3 (last valid value below the boundary) | Accepted. Seats = 1. |
+| R2-06 | R2 | Seats = 1; quantity = 1 (equal to seats, also the R1 lower bound) | Accepted. Seats = 0. |
+| R2-07 | R2 | Seats = 1; quantity = 2 (first invalid value, seats + 1) | Rejected. Seats = 1. |
+| R2-08 | R2 | Seats = 2; quantity = 2 (equal to seats) | Accepted. Seats = 0. |
+| R2-09 | R2 | Seats = 2; quantity = 3 (first invalid value, seats + 1) | Rejected. Seats = 2. |
+| R2-10 | R2 | Seats = 2; quantity = 1 (last valid value below the boundary) | Accepted. Seats = 1. |
+| R2-11 | R2 | Seats = 0; quantity = 1 (valid quantity, no seats) | Rejected, because 1 exceeds 0. Seats = 0. No booking is created. |
+| R2-12 | R2 | Seats = 10; book 4, then 4, then 2 in sequence (seats go 10, 6, 2, 0) | All three accepted. Seats = 0. |
+| R2-13 | R2 | Continue from R2-12 (Seats = 0); quantity = 1 | Rejected. Seats = 0. |
+| R2-14 | R2 | Seats = 5; quantity = 4, then quantity = 2 | First is accepted (Seats = 1). Second is rejected because 2 > 1, and Seats stays 1. |
+| R2-15 | R2 | Seats = 5; quantity = 5 (equal to seats, but outside the R1 range) | Rejected by R1. Seats = 5. Equality with seats does not override the R1 range. |
+| R2-16 | R2 | Seats = 3; quantity = 5 (invalid under both R1 and R2) | Rejected. Seats = 3. The reason or error code is unspecified (U3). |
+
+## R3: Accepted booking creates a unique reference, status CONFIRMED, and reduces seats
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| R3-01 | R3 | Seats = 10; quantity = 3 | Booking exists with a non-empty reference and status CONFIRMED. Seats = 7. |
+| R3-02 | R3 | Seats = 10; two accepted bookings (qty 2 and qty 3) | The two references differ. Both are CONFIRMED. Seats = 5. |
+| R3-03 | R3 | Seats = 100; create 25 bookings of quantity 4 | All 25 references are pairwise distinct. All are CONFIRMED. Seats = 0. |
+| R3-04 | R3 | Seats = 10; two identical requests (quantity 1) submitted one after another | Two separate bookings with different references. Seats = 8. |
+| R3-05 | R3 | Seats = 4; quantity = 4 (booking takes the last seats) | CONFIRMED booking with a unique reference. Seats = 0. |
+| R3-06 | R3 | Seats = 10; booking A (quantity 2) accepted, then one rejected request (quantity 5) | Seats = 8 (reduced only by A). No new booking or reference exists for the rejected request. Booking A is unchanged. |
+| R3-07 | R3 | Seats = 10; accepted booking, then retrieve it by its reference | Retrieval returns the same booking: status CONFIRMED and the requested quantity (retrieval itself is outside the SRS, see U6). |
+| R3-08 | R3 | Seats = 3; booking A cancelled, then a new booking B created | B's reference differs from A's reference (references are not reused after cancellation). |
+| R3-09 | R3 | Seats = 10; submit two concurrent requests, qty 3 each | Both accepted. Seats = 4. The references differ. |
+| R3-10 | R3 | Seats = 3; submit two concurrent requests, qty 2 each | Exactly one is accepted and one is rejected. Seats = 1. No oversell. The concurrency requirement is not stated (U7), so this tests the R2 and R3 invariants. |
+
+## R4: Cancellation
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| R4-01 | R4 | Seats = 10; confirmed booking (qty 3), Seats = 7; cancel it | Status = CANCELLED. Seats = 10. |
+| R4-02 | R4 | Confirmed booking of quantity 1; cancel it | Seats restored by exactly 1. Status = CANCELLED. |
+| R4-03 | R4 | Confirmed booking of quantity 4; cancel it | Seats restored by exactly 4. Status = CANCELLED. |
+| R4-04 | R4 | Seats = 10; bookings A (qty 2) and B (qty 3), Seats = 5; cancel A | A = CANCELLED. B remains CONFIRMED. Seats = 7. |
+| R4-05 | R4 | Booking cancelled once (Seats = S); cancel the same reference again | Rejected. Seats still = S (no double restore). Status remains CANCELLED. |
+| R4-06 | R4 | Cancel the same booking three times in succession | Only the first succeeds. The second and third are rejected. Seats are restored only once. |
+| R4-07 | R4 | Cancel a reference that was never issued (e.g. "UNKNOWN-0") | Rejected. Seats unchanged. No booking is created or altered. |
+| R4-08 | R4 | Cancel with an empty or missing reference | Rejected, because it is not a known reference. Seats unchanged. |
+| R4-09 | R4 | Cancel a rejected request's would-be reference (a request rejected under R1 or R2 never produced a booking) | Rejected as an unknown reference. Seats unchanged. |
+| R4-10 | R4 | Seats = 0 after a booking of 4 (qty 4 against Seats = 4); cancel it | Status = CANCELLED. Seats = 4. |
+| R4-11 | R4 | Continue from R4-10; book quantity 4 | Accepted (Seats = 0), with a new reference different from the cancelled one. |
+| R4-12 | R4 | Seats = 3 with a CANCELLED booking of qty 2 (Seats = 3 after cancel); request quantity = 4 | Rejected, because 4 > 3. Seats = 3. The cancelled quantity is not counted twice. |
+| R4-13 | R4 | Seats = 3 with a CANCELLED booking of qty 2; request quantity = 3 (equal to seats) | Accepted. Seats = 0. |
+| R4-14 | R4 | Cancel a CONFIRMED booking, then query the booking record | The status is CANCELLED, not CONFIRMED. The reference is unchanged. Quantity is retained (retention is unspecified, U5). |
+| R4-15 | R4 | Two concurrent cancellations of one CONFIRMED booking (qty 2) | One succeeds and one is rejected. Seats are restored once. |
+
+## Unspecified behaviour (not tested for an expected value; clarification needed)
+
+| ID | Gap |
+|---|---|
+| U1 | A request rejected under R1 or R2 is not explicitly said to leave seats and booking records unchanged. Only R4 says this for rejected cancellations. Tests assert "no change" as an inference from R3 (only accepted bookings create state and reduce seats). |
+| U2 | Error codes, messages and format for rejections are not defined. Tests check only that the request was rejected. |
+| U3 | Which reason is reported or which rule applies first when a request violates both R1 and R2 (R2-15, R2-16). The outcome (rejected) is certain, but the reason is not. |
+| U4 | Handling of non-integer or non-numeric input (for example 2.5, "abc", null, missing) is only implied by "integer quantity". Behaviour for numerically integral forms such as "3", 3.0 and "+3" is undefined. |
+| U5 | Whether cancelled bookings and their quantities are retained or visible, and the meaning of "restore its booked seats" if the quantity is no longer stored. |
+| U6 | No booking retrieval or listing feature is defined. Tests that look up a booking only read state and assume a way to inspect it. |
+| U7 | Concurrency, atomicity and idempotency of requests and cancellations are unspecified (R3-09, R3-10, R4-15 test the stated invariants only). |
+| U8 | Reference format, length, case sensitivity, whitespace handling and mechanism for uniqueness are not defined. |
+| U9 | How available seats are initialized, the total event capacity, and whether restoring seats can ever exceed capacity are not defined. Multiple events or users are not mentioned. |
+| U10 | Whether cancelling is restricted by who owns the booking, or by time (for example after the event), is not specified. |
+| U11 | Behaviour for a cancellation request on a booking with a status other than CONFIRMED or CANCELLED is undefined, since no other statuses are specified. |
+| U12 | Whether a rejected booking request receives a status or reference (for example REJECTED) is undefined. No such status is specified, so none is expected. |

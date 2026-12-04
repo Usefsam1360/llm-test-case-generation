@@ -1,0 +1,81 @@
+# Functional Test Specification: Event Ticket Booking System (SRS v1.0)
+
+**Notation:** A = available seats before the action. "Unchanged" means availability and all booking records are the same as before the request.
+
+## R1: Quantity must be an integer from 1 to 4 inclusive
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T-R1-01 | R1 | A=10, quantity=1 (last valid, lower bound) | Accepted. A=9. |
+| T-R1-02 | R1 | A=10, quantity=0 (first invalid below) | Rejected. A=10, no booking created. |
+| T-R1-03 | R1 | A=10, quantity=4 (last valid, upper bound) | Accepted. A=6. |
+| T-R1-04 | R1 | A=10, quantity=5 (first invalid above) | Rejected. A=10, no booking created. |
+| T-R1-05 | R1 | A=10, quantity=2 | Accepted. A=8. |
+| T-R1-06 | R1 | A=10, quantity=3 | Accepted. A=7. |
+| T-R1-07 | R1 | A=10, quantity=-1 | Rejected. Unchanged. |
+| T-R1-08 | R1 | A=10, quantity=100 | Rejected. Unchanged. |
+| T-R1-09 | R1 | A=10, quantity=2.5 | Rejected (must be an integer). Unchanged. See U1. |
+| T-R1-10 | R1 | A=10, quantity="abc" | Rejected. Unchanged. See U1. |
+| T-R1-11 | R1 | A=10, quantity missing or null | Rejected (the request must contain a quantity). Unchanged. See U1. |
+| T-R1-12 | R1 | A=10, quantity=1.0 or "2" | Behaviour not specified (U2). Do not assert a result. |
+
+## R2: Reject if quantity exceeds available seats; equal is permitted
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T-R2-01 | R2 | A=4, quantity=4 (equal to available) | Accepted. CONFIRMED. A=0. |
+| T-R2-02 | R2 | A=3, quantity=4 (exceeds by 1, first invalid) | Rejected. A=3, no booking created. |
+| T-R2-03 | R2 | A=3, quantity=3 (equal) | Accepted. A=0. |
+| T-R2-04 | R2 | A=2, quantity=3 (exceeds by 1) | Rejected. A=2. |
+| T-R2-05 | R2 | A=2, quantity=2 (equal) | Accepted. A=0. |
+| T-R2-06 | R2 | A=1, quantity=1 (equal) | Accepted. A=0. |
+| T-R2-07 | R2 | A=1, quantity=2 (exceeds by 1) | Rejected. A=1. |
+| T-R2-08 | R2 | A=0, quantity=1 (sold out) | Rejected. A=0, no booking created. |
+| T-R2-09 | R2 | A=5, quantity=4 (last valid below available, one seat left over) | Accepted. A=1. |
+| T-R2-10 | R2 | A=1 (state from T-R2-09), quantity=1 | Accepted. A=0. |
+| T-R2-11 | R2 | A=1, quantity=5 (violates R1 and exceeds A) | Rejected. Unchanged. Reported reason is not specified (U3). |
+| T-R2-12 | R2 | A=0, quantity=0 (invalid under R1 though equal to A) | Rejected by R1. Unchanged. The R2 "equal" rule does not override R1. |
+| T-R2-13 | R2 | A=100, quantity=4 | Accepted. A=96. |
+
+## R3: Accepted booking creates a unique reference, status CONFIRMED, and reduces seats
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T-R3-01 | R3 | A=10, quantity=3 | A reference is returned. The booking shows status CONFIRMED and quantity 3. A=7. |
+| T-R3-02 | R3 | A=10, two bookings (quantity 2, then 2) | The two references differ. Both are CONFIRMED. A=6. |
+| T-R3-03 | R3 | Create 20 or more bookings | All references are distinct. |
+| T-R3-04 | R3 | A=10, quantity=1 | A reduces by exactly 1. |
+| T-R3-05 | R3 | A=10, quantity=4 | A reduces by exactly 4. |
+| T-R3-06 | R3 | A=4, quantity=4 (equal to available) | Booking is CONFIRMED with a unique reference. A=0. |
+| T-R3-07 | R3 | A=10, rejected request (quantity=5) | No reference or booking is created. A=10. A later valid booking still receives a valid unique reference. |
+| T-R3-08 | R3 | A=3, rejected request (quantity=4) | No reference or booking is created. A=3. A following request for quantity=3 is accepted, which shows no hidden reservation was left. |
+| T-R3-09 | R3 | Make two bookings, cancel the first, then make a third | The third reference differs from both earlier references (reuse of cancelled references is not specified, U5). |
+| T-R3-10 | R3 | A=10, quantity=2 then quantity=3 | Final A=5 (cumulative reduction correct). |
+
+## R4: Cancellation
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T-R4-01 | R4 | CONFIRMED booking, quantity=3; A=7. Cancel | Accepted. Status CANCELLED. A=10. |
+| T-R4-02 | R4 | CONFIRMED booking, quantity=1; A=9. Cancel | CANCELLED. A=10. |
+| T-R4-03 | R4 | CONFIRMED booking, quantity=4; A=6. Cancel | CANCELLED. A=10. |
+| T-R4-04 | R4 | Booking from T-R4-01, already CANCELLED; A=10. Cancel again | Rejected. Status remains CANCELLED. A=10 (not 13). |
+| T-R4-05 | R4 | Reference never issued ("UNKNOWN-123"); A=10 | Rejected. A=10. No record created or changed. |
+| T-R4-06 | R4 | CONFIRMED B1 (quantity 2) and B2 (quantity 3); A=5. Cancel B1 | B1 CANCELLED. B2 still CONFIRMED. A=7. |
+| T-R4-07 | R4 | Sold out (A=0), CONFIRMED booking of quantity 4. Cancel | CANCELLED. A=4. |
+| T-R4-08 | R4 | Continue from T-R4-07: request quantity=4 | Accepted (equal to available). A=0. |
+| T-R4-09 | R4 | Cancel the same CONFIRMED booking twice in quick succession | Exactly one cancellation succeeds. Seats are restored once only. |
+| T-R4-10 | R4 | Empty or null reference | Treated as unknown. Rejected without change. Case sensitivity is not specified (U4). |
+| T-R4-11 | R4 | Make a booking, cancel it, then make an identical booking | The second booking is accepted. A reduces again. State changes round-trip correctly. |
+
+## Unspecified behaviour (not asserted above)
+
+- **U1:** Handling of non-integer, non-numeric or missing quantity, and the error message or code format, is not specified. These cases are tested as "rejected" only because R1 requires an integer.
+- **U2:** Whether 1.0 or "2" count as integers is not specified.
+- **U3:** When both R1 and R2 are violated, which rejection reason is reported is not specified.
+- **U4:** Booking reference format, length and case sensitivity are not specified. Handling of empty or malformed references beyond "unknown" is also unspecified.
+- **U5:** Reuse of a reference after cancellation is not specified. Re-confirming a CANCELLED booking is also not specified.
+- **U6:** Events, total capacity, how A is initialised, whether A can exceed original capacity, and whether availability is per event are all not defined.
+- **U7:** Concurrency and race conditions on the last seats are not specified.
+- **U8:** Other statuses, authentication, payment, partial cancellation, modification, how booking retrieval works, and how rejections are communicated are all not specified.
+- **U9:** Whether rejected requests are logged is not specified.

@@ -1,0 +1,68 @@
+FUNCTIONAL TEST CASES: Event Ticket Booking System (SRS v1.0)
+
+Assumptions: a single event with a known seat inventory. "Available" means available seats before the request. Unless stated otherwise, the starting availability is 10.
+
+R1 - Quantity validation (integer 1 to 4)
+TC-01 | Boundary: minimum valid | qty=1, avail=10 | Accepted. Status CONFIRMED, avail=9.
+TC-02 | Boundary: maximum valid | qty=4, avail=10 | Accepted. Avail=6.
+TC-03 | Mid-range valid | qty=2 and qty=3 (separate requests), avail=10 | Both accepted. Avail reduced by 2 and 3 respectively.
+TC-04 | Below range | qty=0 | Rejected. Avail unchanged, no booking created.
+TC-05 | Above range | qty=5, avail=10 | Rejected. Avail unchanged.
+TC-06 | Negative | qty=-1 | Rejected. Avail unchanged.
+TC-07 | Far above range | qty=100, avail=200 | Rejected, even though seats are available. Avail unchanged.
+TC-08 | Non-integer decimal | qty=2.5 | Rejected. Avail unchanged.
+TC-09 | Non-numeric | qty="abc" | Rejected. Avail unchanged.
+TC-10 | Missing quantity | Request with no qty field | Rejected. Avail unchanged.
+TC-11 | Null or empty quantity | qty=null and qty="" | Rejected. Avail unchanged.
+TC-12 | Numeric string | qty="3" | Behavior must be confirmed with the spec owner (see Open Questions). Record the result.
+TC-13 | Integer-valued decimal | qty=3.0 | Behavior must be confirmed (see Open Questions).
+
+R2 - Availability check
+TC-14 | Quantity equals available | qty=4, avail=4 | Accepted. Avail=0.
+TC-15 | Quantity equals available (small) | qty=1, avail=1 | Accepted. Avail=0.
+TC-16 | Quantity exceeds available by 1 | qty=4, avail=3 | Rejected. Avail=3, no booking created.
+TC-17 | Quantity far exceeds available | qty=3, avail=1 | Rejected. Avail=1.
+TC-18 | Sold out | qty=1, avail=0 | Rejected. Avail=0.
+TC-19 | Sold out after final booking | avail=4. Book qty=4, then book qty=1 | First accepted, second rejected. Avail stays 0.
+TC-20 | Valid qty and sufficient seats just above the boundary | qty=3, avail=4 | Accepted. Avail=1.
+TC-21 | Invalid qty takes precedence | qty=5, avail=3 | Rejected (R1 and R2 both violated). Avail unchanged. Check the error message identifies the quantity problem.
+
+R3 - Accepted booking
+TC-22 | Reference created | Accepted booking | Response contains a non-empty booking reference.
+TC-23 | Status is CONFIRMED | Accepted booking | Status=CONFIRMED when retrieved.
+TC-24 | Seats reduced exactly | qty=3, avail=10 | Avail=7.
+TC-25 | Reference uniqueness | Make 50 or more bookings sequentially | All references distinct.
+TC-26 | Reference uniqueness under concurrency | 20 parallel valid requests, ample seats | All references distinct. Avail reduced by the exact total.
+TC-27 | Reference uniqueness after cancellation | Book, cancel, then book again | The new reference differs from the cancelled one (no reuse).
+TC-28 | Multiple bookings accumulate | Book 2, 3, 4 from avail=10 | Avail=1. Three distinct references, all CONFIRMED.
+TC-29 | Rejected request creates nothing | Rejected request (e.g. qty=5) | No reference generated, no booking record stored, avail unchanged.
+TC-30 | Concurrent last-seat race | avail=1, two simultaneous qty=1 requests | Exactly one accepted, one rejected. Avail=0, never negative (no overbooking).
+TC-31 | Concurrent overbooking race | avail=4, two simultaneous qty=3 requests | Exactly one accepted. Avail=1.
+
+R4 - Cancellation
+TC-32 | Cancel confirmed booking | Cancel a CONFIRMED booking (qty=3, avail was 7 after booking) | Status=CANCELLED, avail=10.
+TC-33 | Seats restored equal booked quantity | Cancel bookings of qty=1 and qty=4 | Avail increases by 1 and 4 respectively.
+TC-34 | Cancel with multiple bookings present | Bookings A(2), B(3). Cancel A. | A=CANCELLED, B still CONFIRMED. Avail increases by 2 only.
+TC-35 | Cancel unknown reference | Reference "XXXX-NOT-REAL" | Rejected. Avail unchanged.
+TC-36 | Cancel empty or null reference | "" and null | Rejected. Avail unchanged.
+TC-37 | Cancel already cancelled booking | Cancel the same reference twice | Second attempt rejected. Avail unchanged by the second attempt (no double restore).
+TC-38 | Rebook after cancellation | Sold out (avail=0), cancel qty=2, then book qty=2 | Booking accepted (avail=2 then 0).
+TC-39 | Cancel then check the limit | Cancel to restore avail=4 from 0, then book qty=4 | Accepted.
+TC-40 | Cancelled booking cannot be revived | Cancel then attempt to cancel again or retrieve | Status stays CANCELLED.
+TC-41 | Concurrent double cancellation | Two simultaneous cancels of the same reference | Exactly one succeeds. Seats restored once only.
+TC-42 | Reference case or whitespace variants | Valid reference with changed case or surrounding spaces | Treated per the spec (see Open Questions). Must never cause a wrong booking to be cancelled.
+TC-43 | Cancelling does not affect other events or bookings | Cancel one booking | No other booking status or inventory changes.
+
+End-to-end scenarios
+TC-44 | Full lifecycle | avail=4. Book 4 (avail 0). Attempt another book 1 (rejected). Cancel the first booking (avail 4). Cancel again (rejected, avail 4). Book 4 (avail 0). | Every step matches the expected result.
+TC-45 | Availability never exceeds capacity | Repeated cancel attempts on already cancelled and unknown references | Avail never exceeds the initial capacity.
+
+Open Questions / Spec Gaps (to clarify before finalizing the tests)
+1. Are numeric strings ("3") or integer-valued decimals (3.0) valid integers?
+2. What are the error codes and messages for each rejection? Are they distinct for invalid quantity versus insufficient seats?
+3. Precedence when both R1 and R2 are violated (TC-21).
+4. Is the reference format specified, and is it case-sensitive?
+5. Is there a per-customer limit? The spec only limits quantity per request.
+6. Can a reference be reused after cancellation? TC-27 assumes not, per the "unique" wording.
+7. Do the rules apply per event or globally, and what is the initial capacity?
+8. Should the system be tested for atomicity (partial failure between creating the booking and reducing seats)?

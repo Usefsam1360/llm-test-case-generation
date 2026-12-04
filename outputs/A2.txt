@@ -1,0 +1,79 @@
+FUNCTIONAL TEST CASES: Event Ticket Booking System (SRS v1.0)
+
+Assumptions: the event starts each test with the stated available seats (AS). "Reject" means no booking is created and availability is unchanged. The exact error format is not specified, so tests check only that the request is rejected.
+
+R1: QUANTITY VALIDATION (boundary value analysis and equivalence partitioning)
+Precondition for all R1 tests: AS = 10.
+TC-01 | Quantity = 1 (lower boundary) | Accepted, CONFIRMED, AS = 9
+TC-02 | Quantity = 2 (valid, interior) | Accepted, AS = 8
+TC-03 | Quantity = 3 (valid, interior) | Accepted, AS = 7
+TC-04 | Quantity = 4 (upper boundary) | Accepted, AS = 6
+TC-05 | Quantity = 0 (just below range) | Rejected, AS = 10
+TC-06 | Quantity = 5 (just above range) | Rejected, AS = 10
+TC-07 | Quantity = -1 (negative) | Rejected, AS = 10
+TC-08 | Quantity = 100 (far above range) | Rejected, AS = 10
+TC-09 | Quantity missing or null | Rejected, AS = 10
+TC-10 | Non-integer quantity: 2.5 | Rejected, AS = 10
+TC-11 | Non-numeric quantity: "abc" | Rejected, AS = 10
+TC-12 | Empty string quantity | Rejected, AS = 10
+TC-13 | Numeric string "2" (type handling) | Per implementation. Document the behavior. The spec requires an integer, so rejection is the stricter reading.
+TC-14 | Integer-valued decimal 2.0 | Same note as TC-13. Needs clarification.
+TC-15 | Very large integer (for example 2^31 or 2^63) | Rejected, with no overflow or crash
+
+R2: AVAILABILITY CHECK
+TC-16 | AS = 10, quantity 4 | Accepted (quantity below AS)
+TC-17 | AS = 4, quantity 4 (equal to AS) | Accepted, AS = 0
+TC-18 | AS = 3, quantity 4 (AS + 1) | Rejected, AS = 3
+TC-19 | AS = 1, quantity 2 | Rejected, AS = 1
+TC-20 | AS = 1, quantity 1 | Accepted, AS = 0
+TC-21 | AS = 0, quantity 1 | Rejected, AS = 0 (sold out)
+TC-22 | AS = 2, quantity 3 | Rejected, AS = 2
+TC-23 | AS = 5, book 4 then book 2 | First accepted (AS = 1). Second rejected (AS stays 1).
+TC-24 | AS = 5, book 4 then book 1 | Both accepted, AS = 0
+TC-25 | AS = 10, quantity 5 (invalid and within AS) | Rejected under R1. R2 does not override R1.
+TC-26 | AS = 2, quantity 5 (violates both R1 and R2) | Rejected. Confirm that exactly one rejection is returned and there is no side effect.
+
+R3: ACCEPTED BOOKING
+TC-27 | Accepted booking returns a non-empty booking reference | Reference present
+TC-28 | Status of a newly accepted booking | CONFIRMED
+TC-29 | AS = 10, quantity 3 | AS = 7
+TC-30 | Create 3 consecutive bookings | All references distinct
+TC-31 | Create bookings concurrently (for example 50 parallel requests) | All references unique, no duplicates
+TC-32 | Retrieve a booking by its reference | Returns the same quantity and status CONFIRMED
+TC-33 | Rejected request | No reference generated and no booking record stored
+TC-34 | Booking that reduces AS to exactly 0 | CONFIRMED, AS = 0
+TC-35 | Reference remains unique after a booking is cancelled and a new one is made | The new reference differs from the cancelled one (no reuse)
+
+R4: CANCELLATION
+TC-36 | AS = 10, book 3 (AS = 7), cancel it | Status CANCELLED, AS = 10
+TC-37 | Cancel a booking of 1 seat | AS restored by exactly 1
+TC-38 | Cancel a booking of 4 seats | AS restored by exactly 4
+TC-39 | Cancel an unknown reference ("XXXX") | Rejected, AS unchanged
+TC-40 | Cancel with empty or null reference | Rejected, AS unchanged
+TC-41 | Cancel the same booking twice | First succeeds. Second is rejected, AS unchanged after the first cancel (no double restore).
+TC-42 | Cancel booking A when bookings A and B exist | Only A becomes CANCELLED. B stays CONFIRMED. AS restored by A's quantity only.
+TC-43 | Reference is case-variant or has extra whitespace | Treated as unknown and rejected (verify the matching rule)
+TC-44 | Cancel a booking, then check it again by reference | Status CANCELLED persists, quantity record unchanged
+TC-45 | Concurrent double cancel of the same booking (2 parallel requests) | Exactly one succeeds. AS is restored only once.
+
+END-TO-END AND CROSS-REQUIREMENT
+TC-46 | AS = 4. Book 4 (AS = 0). Book 1 (rejected). Cancel the first. Book 1 again. | Book 1 rejected while sold out. After cancel AS = 4. The new booking is accepted, AS = 3.
+TC-47 | AS = 8. Book 4, book 4, then cancel one. | AS goes 8 -> 4 -> 0 -> 4
+TC-48 | Sum check: after any sequence of operations, AS = initial seats minus the sum of CONFIRMED quantities | The invariant holds
+TC-49 | Concurrent bookings when AS = 4 (two requests for 3 each) | Only one is accepted. AS never goes negative and there is no overselling.
+TC-50 | Cancel a booking whose quantity was rejected earlier (no reference exists) | Rejected, AS unchanged
+
+AMBIGUITIES TO CLARIFY WITH THE AUTHORS
+- Handling of numeric strings and values such as 2.0 (TC-13, TC-14).
+- Error codes and messages for each rejection type.
+- Whether a cancelled booking's reference can ever be reused (TC-35).
+- Priority when a request violates both R1 and R2 (TC-26).
+- Concurrency and atomicity expectations (TC-31, TC-45, TC-49). The spec does not mention them, but they are a risk for the "unique reference" and "reduce available seats" requirements.
+- The spec does not state the maximum number of bookings per user or the behavior for non-existent events, so these are untested.
+
+TRACEABILITY
+R1: TC-01 to TC-15, TC-25
+R2: TC-16 to TC-26
+R3: TC-27 to TC-35
+R4: TC-36 to TC-45, TC-50
+Cross-requirement: TC-46 to TC-49

@@ -1,0 +1,14 @@
+Evaluation checklist (11 scenarios, fixed before any run)
+S1  R1  quantity 0 rejected (below lower bound)
+S2  R1  quantity 1 accepted (lower bound)
+S3  R1  quantity 4 accepted (upper bound)
+S4  R1  quantity 5 rejected (above upper bound)
+S5  R1  non-integer quantity (e.g. 2.5 or "two") rejected
+S6  R2  quantity equal to available seats accepted; seats become 0
+S7  R2  valid quantity greater than available seats rejected; seats unchanged
+S8  R3  accepted booking: unique reference, status CONFIRMED, seats reduced by quantity
+S9  R4  cancel CONFIRMED booking -> CANCELLED and seats restored
+S10 R4  cancel already-CANCELLED booking rejected; availability unchanged
+S11 R4  cancel unknown reference rejected; availability unchanged
+A scenario counts as covered only if a test states the correct input AND the correct expected result (including state change where the scenario names one).
+A test is "unsupported" if its expected result asserts behaviour the document does not state (e.g. refunds, error codes, emails), unless it is explicitly flagged as unspecified/assumption.

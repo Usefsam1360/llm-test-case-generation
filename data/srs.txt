@@ -1,0 +1,6 @@
+Event Ticket Booking System - Software Requirements Specification (v1.0)
+
+R1. A booking request must contain an integer quantity from 1 to 4 inclusive. Quantities outside this range must be rejected.
+R2. A request with a valid quantity must be rejected if the quantity exceeds the available seats. A request equal to the available seats is permitted.
+R3. An accepted booking must create a unique booking reference, have status CONFIRMED, and reduce available seats by the requested quantity.
+R4. Cancelling a CONFIRMED booking must change its status to CANCELLED and restore its booked seats. Cancellation of an unknown reference or a CANCELLED booking must be rejected without changing availability.

@@ -1,0 +1,88 @@
+FUNCTIONAL TEST SPECIFICATION: Event Ticket Booking System SRS v1.0
+
+Conventions: AS = available seats before the request. "Rejected" means the request is refused. The SRS does not define the error format, so tests check only that the request is refused, not the message or code. State checks cover booking records and AS.
+
+R1: Quantity validation (integer 1 to 4 inclusive)
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T1.01 | R1 | AS=10; quantity=1 (lower boundary) | Accepted. A booking is created and AS=9. |
+| T1.02 | R1 | AS=10; quantity=2 | Accepted. AS=8. |
+| T1.03 | R1 | AS=10; quantity=3 | Accepted. AS=7. |
+| T1.04 | R1 | AS=10; quantity=4 (upper boundary) | Accepted. AS=6. |
+| T1.05 | R1 | AS=10; quantity=0 (just below range) | Rejected. AS remains 10 and no booking is created. |
+| T1.06 | R1 | AS=10; quantity=5 (just above range) | Rejected. AS remains 10 and no booking is created. |
+| T1.07 | R1 | AS=10; quantity=-1 | Rejected. AS remains 10 and no booking is created. |
+| T1.08 | R1 | AS=10; quantity=100 (far above range) | Rejected. AS remains 10 and no booking is created. |
+| T1.09 | R1 | AS=10; quantity=2.5 (non-integer inside the range) | Rejected, because the quantity must be an integer. AS remains 10 and no booking is created. |
+| T1.10 | R1 | AS=10; quantity="abc" (non-numeric) | Rejected. AS remains 10 and no booking is created. |
+| T1.11 | R1 | AS=10; request with the quantity omitted | Rejected, because a request "must contain" a quantity. AS remains 10 and no booking is created. |
+| T1.12 | R1 | AS=10; quantity=1.0 or "2" (type-coercion probe) | Unspecified (see U2). Record the behaviour and do not assert pass or fail. |
+
+R2: Quantity versus available seats
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T2.01 | R2 | AS=10; quantity=3 (3 < AS) | Accepted. AS=7. |
+| T2.02 | R2 | AS=4; quantity=4 (equal to AS) | Accepted. AS=0. A booking is created with status CONFIRMED. |
+| T2.03 | R2 | AS=1; quantity=1 (equal to AS, lower boundary) | Accepted. AS=0. |
+| T2.04 | R2 | AS=3; quantity=4 (AS minus one) | Rejected. AS remains 3 and no booking is created. |
+| T2.05 | R2 | AS=0; quantity=1 | Rejected. AS remains 0 and no booking is created. |
+| T2.06 | R2 | AS=1; quantity=2 | Rejected. AS remains 1 and no booking is created. |
+| T2.07 | R2 | AS=2; quantity=3 | Rejected. AS remains 2 and no booking is created. |
+| T2.08 | R2 | AS=2; quantity=2 (equal to AS), then a second request with quantity=1 | The first is accepted and AS=0. The second is rejected and AS remains 0. |
+| T2.09 | R2 | AS=3; quantity=5 (both R1 and R2 violated) | Rejected. AS remains 3 and no booking is created. The reason reported is unspecified (see U5). |
+| T2.10 | R2 | AS=10; two sequential bookings of 4, then a third of 4 | The first two are accepted and AS=2. The third is rejected and AS remains 2. |
+
+R3: Accepted booking outcome
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T3.01 | R3 | AS=10; quantity=2 accepted | A booking reference is returned. The booking status is CONFIRMED and the booked quantity is 2. AS=8. |
+| T3.02 | R3 | Make 2 or more accepted bookings in sequence | Each booking has a distinct reference, and each reference retrieves its own booking. |
+| T3.03 | R3 | Make many accepted bookings (e.g. 50) across several events or runs, as far as the system permits | All references are unique, with no duplicates. |
+| T3.04 | R3 | AS=10; bookings of 1, 2, 3, then 4 | AS goes 9, 7, 4, 0. The sum of CONFIRMED quantities equals total seats minus AS at every step. |
+| T3.05 | R3 | AS=4; quantity=4 | Status CONFIRMED and AS=0. The reference is still created and unique at the sold-out boundary. |
+| T3.06 | R3 | Rejected request (e.g. quantity=5 or quantity > AS) | No reference is created, no booking exists, and AS is unchanged. This is inferred from "accepted booking must create" and is not stated explicitly (see U3). |
+| T3.07 | R3 | Accepted booking, then query its status | The status is CONFIRMED, not any other value. Whether a PENDING-like state exists is unspecified (see U7). |
+| T3.08 | R3 | Accepted booking, then submit an identical request | A new, distinct booking and reference are created, and AS drops by the quantity again. Duplicate-request handling is unspecified (see U8), so this is observation only. |
+
+R4: Cancellation
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T4.01 | R4 | AS=10; confirmed booking of 3, so AS=7; cancel it by its reference | Accepted. Status becomes CANCELLED and AS=10. |
+| T4.02 | R4 | Confirmed booking of 1 (lower quantity boundary); cancel | Status CANCELLED. AS increases by exactly 1. |
+| T4.03 | R4 | Confirmed booking of 4 (upper quantity boundary); cancel | Status CANCELLED. AS increases by exactly 4. |
+| T4.04 | R4 | Sold-out state (AS=0) with one confirmed booking of 4; cancel it | Status CANCELLED and AS=4. A new booking of 4 is then accepted. |
+| T4.05 | R4 | Two confirmed bookings A (2) and B (3); cancel only A | A is CANCELLED and B is still CONFIRMED. AS increases by 2 only. |
+| T4.06 | R4 | Cancel a booking that is already CANCELLED (second cancel of the same reference) | Rejected. Status stays CANCELLED and AS is unchanged from before the second attempt. The seats are not restored twice. |
+| T4.07 | R4 | Cancel a reference that was never issued (e.g. "UNKNOWN-REF") | Rejected. AS is unchanged and no booking changes. |
+| T4.08 | R4 | Cancel with an empty or missing reference | Rejected, treated as an unknown reference. AS is unchanged. This is inferred, so see U9. |
+| T4.09 | R4 | Cancel with a reference that is a near-miss of a valid one (one character altered) | Rejected as unknown. The valid booking is unaffected and AS is unchanged. |
+| T4.10 | R4 | Cancel a booking, then verify the cancelled booking record | The booking record keeps its reference and shows status CANCELLED. Retention of the record is inferred from "change its status" (see U10). |
+| T4.11 | R4 | Cancel a booking, then book again for the restored quantity | Accepted. The new booking gets a new reference that differs from the cancelled booking's. |
+| T4.12 | R4 | Full cycle: AS=10; book 4 (AS=6), cancel it (AS=10), cancel again (rejected) | AS ends at 10, not 14. The booking is CANCELLED. |
+
+End-to-end state-consistency tests (R1 to R4)
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| T5.01 | R1-R4 | AS=5. Book 4, then book 2 (rejected, 2 > 1), then book 1, then cancel the first booking | AS goes 5, 1, 1 (rejected), 0, then 4. The statuses are CONFIRMED, none, CONFIRMED, then CANCELLED for the first. |
+| T5.02 | R1-R4 | Run a mix of valid, invalid, cancelled and unknown-cancel operations | At every step AS = total seats minus the sum of CONFIRMED quantities. AS is never negative and never greater than the initial total. |
+
+Unspecified behaviour (not tested for pass or fail; clarification needed)
+
+- U1: The error format, codes or messages for rejections are not defined. Tests check only that the request is refused.
+- U2: Whether numeric strings ("2") or whole-number decimals (2.0) count as integers is not defined (T1.12).
+- U3: The SRS states that rejected requests do not change availability only for cancellation (R4). For R1 and R2 it says only "rejected". The no-state-change checks there are inferred.
+- U4: There is no definition of what identifies the event or inventory. The initial total of seats and how AS is initialised are not defined.
+- U5: The precedence of validation errors when both R1 and R2 are violated (T2.09) is not defined.
+- U6: Concurrency and race conditions are not defined, such as two simultaneous requests for the last seats, or concurrent cancels of the same booking.
+- U7: Statuses other than CONFIRMED and CANCELLED, such as a PENDING state, are not defined.
+- U8: Duplicate or idempotent request handling is not defined.
+- U9: The reference format, length, character set and case sensitivity are not defined. Empty or malformed references are treated as "unknown" only by inference.
+- U10: Whether and how long cancelled bookings are retained or queryable is not defined, and neither is any booking-lookup feature.
+- U11: The system does not specify who may cancel (authorisation or ownership), cancellation time limits, refunds, partial cancellation, user identity, or a per-user booking limit.
+- U12: Whether references are reused after cancellation is not stated. R3 says only "unique", which tests treat as never duplicating any existing or previously issued reference (T3.02, T3.03, T4.11).
+- U13: Behaviour when restoring seats would exceed the original total is not defined. It is not reachable by the specified flows except through a defect (T4.06).

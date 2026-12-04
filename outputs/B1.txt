@@ -1,0 +1,103 @@
+FUNCTIONAL TEST SUITE: Event Ticket Booking System SRS v1.0
+
+Conventions
+- A = available seats before the action. "Seats unchanged" means A is the same after the action as before it.
+- State is checked after every test: available seats, and whether a booking record exists with its status and reference.
+- The SRS does not define how state is observed (API, UI or database). Tests assume some observable means to read available seats and booking status.
+- Where the SRS does not define the exact behaviour, the test is marked [UNSPEC] and the expected result states only what the SRS does support. These items are listed again in section 5.
+
+1. R1 - Quantity validation (integer, 1 to 4 inclusive)
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| TC-R1-01 | R1 | A=10. qty=1 (lower boundary). | Accepted. A=9. A booking with a reference is created, status CONFIRMED. |
+| TC-R1-02 | R1 | A=10. qty=4 (upper boundary). | Accepted. A=6. A booking is created, status CONFIRMED. |
+| TC-R1-03 | R1 | A=10. qty=2. | Accepted. A=8. |
+| TC-R1-04 | R1 | A=10. qty=3. | Accepted. A=7. |
+| TC-R1-05 | R1 | A=10. qty=0 (lower boundary minus 1). | Rejected. A=10. No booking is created. |
+| TC-R1-06 | R1 | A=10. qty=5 (upper boundary plus 1; A is sufficient, so only R1 applies). | Rejected. A=10. No booking is created. |
+| TC-R1-07 | R1 | A=10. qty=-1. | Rejected. A=10. No booking is created. |
+| TC-R1-08 | R1 | A=10. qty=-2147483648 or a very large negative integer. | Rejected. A=10. No booking is created. |
+| TC-R1-09 | R1 | A=2000. qty=1000 (very large positive integer). | Rejected. A=2000. No booking is created. |
+| TC-R1-10 | R1 | A=10. qty=2.5 (non-integer). [UNSPEC] | The SRS requires an integer quantity, so the request must not be accepted as a valid booking. A=10 and no booking is created. The exact error is not specified. |
+| TC-R1-11 | R1 | A=10. qty is missing or null. [UNSPEC] | The request does not contain an integer quantity. It must not create a booking. A=10. |
+| TC-R1-12 | R1 | A=10. qty="two" (non-numeric text). [UNSPEC] | Not accepted. A=10. No booking is created. |
+| TC-R1-13 | R1 | A=10. qty="3" (numeric string). [UNSPEC] | Behaviour is undefined, because the SRS does not say whether type coercion is allowed. Record the observed behaviour. If it is accepted, the R3 state changes must hold. |
+| TC-R1-14 | R1 | A=10. qty=2.0 (integral-valued decimal). [UNSPEC] | Behaviour is undefined. Record the observed behaviour. |
+
+2. R2 - Availability check
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| TC-R2-01 | R2 | A=3. qty=4 (valid quantity, exceeds A). | Rejected. A=3. No booking is created. |
+| TC-R2-02 | R2 | A=3. qty=3 (equal to A). | Accepted. A=0. A booking is created, status CONFIRMED. |
+| TC-R2-03 | R2 | A=4. qty=4 (equal to A, at the R1 maximum). | Accepted. A=0. |
+| TC-R2-04 | R2 | A=2. qty=3 (A+1 boundary). | Rejected. A=2. No booking is created. |
+| TC-R2-05 | R2 | A=5. qty=4 (A-1 boundary). | Accepted. A=1. |
+| TC-R2-06 | R2 | A=1. qty=1 (equal, minimum). | Accepted. A=0. |
+| TC-R2-07 | R2 | A=1. qty=2. | Rejected. A=1. |
+| TC-R2-08 | R2 | A=0 (sold out). qty=1. | Rejected, because 1 exceeds 0. A stays 0. No booking is created. |
+| TC-R2-09 | R2 | A=0. qty=4. | Rejected. A=0. |
+| TC-R2-10 | R2 | A=3. qty=5 (violates both R1 and R2). | Rejected. A=3. The SRS does not define which reason is reported [UNSPEC]. |
+| TC-R2-11 | R2 | A=3. qty=0 (invalid under R1, so the R2 equality rule does not apply). | Rejected under R1. A=3. |
+| TC-R2-12 | R2 | A=4. Submit qty=2, then qty=2. | Both accepted. A=0 after the second request. |
+| TC-R2-13 | R2 | A=4. Submit qty=3 (accepted, A=1), then qty=2. | The second request is rejected. A=1. The first booking is still CONFIRMED and unchanged. |
+| TC-R2-14 | R2 | A=2. qty=3 is rejected. Then submit qty=2. | The second request is accepted. A=0. This shows the rejection left no residual state. |
+
+3. R3 - Accepted booking
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| TC-R3-01 | R3 | A=10. Submit a valid booking with qty=3. | A reference is returned and is non-empty. The booking status is CONFIRMED. A=7. |
+| TC-R3-02 | R3 | A=10. Submit two valid bookings, qty=1 and qty=2. | The two references differ. Both bookings are CONFIRMED. A=7. |
+| TC-R3-03 | R3 | A=100. Submit about 50 bookings of qty=1 (sequentially, then in parallel). [UNSPEC for concurrency] | All references are distinct. A=50. Each booking is CONFIRMED. |
+| TC-R3-04 | R3 | Book qty=2 (reference X), cancel X, then book qty=2 again. | The new reference is not equal to X, because references must be unique. The new booking is CONFIRMED. Booking X remains CANCELLED. |
+| TC-R3-05 | R3 | A=10. Submit qty=4. | A decreases by exactly 4, to 6. It does not decrease by 1 or by 0. |
+| TC-R3-06 | R3 | A=10. Submit an invalid (qty=5) or over-availability request. | No reference is generated. No booking record exists. A is unchanged. No CONFIRMED booking is created. |
+| TC-R3-07 | R3 | Accepted booking for qty=3 with A=3. | The booking is CONFIRMED. A=0. The status is not any other value. |
+| TC-R3-08 | R3 | A reference is returned for an accepted booking. Use it to read the booking. [UNSPEC: how a booking is read] | The booking has status CONFIRMED and the booked quantity equals the requested quantity. |
+| TC-R3-09 | R3 | Two bookings are made, then the first is cancelled. | The second booking remains CONFIRMED. Its reference is unaffected. |
+
+4. R4 - Cancellation
+
+| ID | Req | Precondition / Input | Expected result |
+|---|---|---|---|
+| TC-R4-01 | R4 | A=10. Book qty=3 (reference X, A=7). Cancel X. | Cancellation is accepted. X has status CANCELLED. A=10. |
+| TC-R4-02 | R4 | Book qty=1 (A goes from 10 to 9). Cancel it. | Status is CANCELLED. A=10. |
+| TC-R4-03 | R4 | Book qty=4 (A goes from 10 to 6). Cancel it. | Status is CANCELLED. A=10. |
+| TC-R4-04 | R4 | A=5. Book qty=2 (reference X, A=3) and qty=1 (reference Y, A=2). Cancel X. | X is CANCELLED. Y remains CONFIRMED. A=4. Only X's 2 seats are restored. |
+| TC-R4-05 | R4 | Fully sold out: A=0 after booking all seats. Cancel a qty=2 booking. | A=2. A new booking of qty=2 is now accepted and A=0. |
+| TC-R4-06 | R4 | A=10. Cancel the unknown reference "DOES-NOT-EXIST". | Rejected. A=10. No booking record is created or changed. |
+| TC-R4-07 | R4 | Book qty=2 (reference X, A=8). Cancel X (A=10). Cancel X again. | The second cancellation is rejected. X stays CANCELLED. A stays 10 (seats are not restored twice, so A is not 12). |
+| TC-R4-08 | R4 | Call cancel with an empty or null reference. [UNSPEC] | Not accepted. A is unchanged. The reference does not match any booking. |
+| TC-R4-09 | R4 | A reference with different letter case or extra whitespace compared with a real one, for example " X" or lower-case X. [UNSPEC] | Behaviour is undefined, because case sensitivity and trimming are not specified. If it is treated as unknown, it must be rejected with A unchanged. |
+| TC-R4-10 | R4 | Cancel X successfully, then rebook the same qty. | Seats are consumed again by the new booking. A reflects the new booking only. X is still CANCELLED and is not reactivated. |
+| TC-R4-11 | R4 | Cancel two different CONFIRMED bookings of 2 and 3 seats from A=5 (A=0 beforehand). | A ends at 5. Both bookings are CANCELLED. |
+| TC-R4-12 | R4 | Cancel a booking, then verify the cancelled booking is not counted again by a later cancellation of another reference. | Only the cancelled booking's own seats are restored. |
+| TC-R4-13 | R4 | Cancel a reference that was never issued because the booking request was rejected (qty=5). | Rejected as an unknown reference. A is unchanged. |
+| TC-R4-14 | R4 | Two concurrent cancellations of the same CONFIRMED booking. [UNSPEC] | Only one should succeed. A is restored exactly once. This is expected under R4, which allows a CANCELLED booking to be cancelled only once. The concurrency mechanism is not specified. |
+
+5. Unspecified behaviour (not tested as pass or fail, needs clarification)
+
+1. Handling and error format for non-integer, missing, null, string-typed or integral decimal quantities (for example 2.5, "3", 2.0). R1 says the request "must contain an integer", but it does not state the rejection response or whether coercion is allowed.
+2. Rejection response content: error code, message, and which reason is reported when both R1 and R2 are violated.
+3. Order of validation (R1 before R2).
+4. The format, length and character set of the booking reference, and whether it is case sensitive or trimmed.
+5. Whether references can be reused after cancellation. Uniqueness is stated, but over what scope (all time, or only active bookings) is not stated.
+6. How a booking, its status and available seats are queried. There is no read or retrieval requirement.
+7. Whether rejected requests are logged or stored as records.
+8. Concurrency behaviour: simultaneous bookings competing for the last seats (overselling), and simultaneous cancellations.
+9. The meaning of "available seats": per event or per session, the total capacity, and whether restored seats can exceed the original total.
+10. Event, user or customer identification, authentication and authorisation (who may cancel a booking).
+11. Maximum seats per customer across multiple bookings. R1 limits only a single request.
+12. Statuses other than CONFIRMED and CANCELLED, and transitions from CANCELLED.
+13. Behaviour of a cancellation request that carries extra fields (for example a quantity for partial cancellation). Partial cancellation is not specified and is not tested.
+14. Payment, refunds, time limits or cut-off times for cancellation, notifications, and any performance or audit requirements. None are in the SRS and none are tested.
+15. The idempotency of repeated identical booking requests (the SRS implies each accepted request creates a new booking).
+
+6. Coverage summary
+- R1: 14 tests (6 specified-behaviour boundary and negative, 8 including input-type edge cases, 4 of those [UNSPEC]).
+- R2: 14 tests.
+- R3: 9 tests.
+- R4: 14 tests.
+- Total: 51 tests. Every requirement has positive, negative and boundary cases, and every test that changes state verifies available seats and booking status after the action.

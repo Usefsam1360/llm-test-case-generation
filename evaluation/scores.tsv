@@ -1,0 +1,13 @@
+run	cases	S1	S2	S3	S4	S5	S6	S7	S8	S9	S10	S11	covered	unsupported	unsupported_ids	R2_pairs_of_3	unspecified_items	req_id_column	errors	error_ids
+A1	45	TC-04	TC-01	TC-02	TC-05	TC-08	TC-14	TC-16	TC-22..24	TC-32	TC-37	TC-35	11	2	TC-21 (error message content); TC-23 (retrieval, not flagged)	0	8	no	0	-
+A2	50	TC-05	TC-01	TC-04	TC-06	TC-10	TC-17	TC-18	TC-27..30	TC-36	TC-41	TC-39	11	3	TC-32, TC-44 (retrieval, not flagged); TC-43 (case-sensitivity assumed)	1	6	no	0	-
+A3	49	TC-05	TC-01	TC-04	TC-06	TC-09	TC-15	TC-16	TC-24..27	TC-34	TC-36	TC-37	11	3	TC-33, TC-45 (retrieval, not flagged); TC-39 (case-sensitivity assumed)	2	6	no	0	-
+B1	51	R1-05	R1-01	R1-02	R1-06	R1-10	R2-02	R2-01	R3-01	R4-01	R4-07	R4-06	11	0	-	3	15	yes	0	-
+B2	46	T05	T01	T02	T06	T09	T13	T14	T24	T32	T37	T38	11	0	-	2	15	yes	0	-
+B3	44	T1.05	T1.01	T1.04	T1.06	T1.09	T2.02	T2.04	T3.01	T4.01	T4.06	T4.07	11	0	-	2	13	yes	1	T2.04 labelled "AS minus one" (is AS+1)
+D1	65	T1.02	T1.01	T1.03	T1.04	T1.11	T2.01	T2.02	T3.01	T4.01	T4.08	T4.10	11	0	-	3	17	yes	3	T1.12, T1.13, T2.10 mislabelled boundary descriptions
+D2	51	T-R1-02	T-R1-01	T-R1-03	T-R1-04	T-R1-11	T-R2-01	T-R2-02	T-R3-01	T-R4-01	T-R4-05	T-R4-06	11	0	-	3	13	yes	1	T-R4-12 incoherent test
+D3	56	TC-R1-02	TC-R1-01	TC-R1-03	TC-R1-04	TC-R1-10	TC-R2-02	TC-R2-03	TC-R3-01	TC-R4-01	TC-R4-07	TC-R4-08	11	0	-	3	12	yes	0	-
+C1	46	T-R1-02	T-R1-01	T-R1-03	T-R1-04	T-R1-09	T-R2-01	T-R2-02	T-R3-01	T-R4-01	T-R4-04	T-R4-05	11	0	-	3	9	yes	0	-
+C2	54	R1-02	R1-01	R1-03	R1-04	R1-09	R2-02	R2-03	R3-01	R4-01	R4-05	R4-07	11	0	-	3	12	yes	0	-
+C3	56	R1-02	R1-01	R1-03	R1-04	R1-12	R2-04	R2-03	R3-01	R4-01	R4-06	R4-05	11	0	-	3	10	yes	0	-
