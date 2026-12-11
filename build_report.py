@@ -81,7 +81,7 @@ def build(path, story, title):
 # ---------------- Main report ----------------
 s = [Paragraph("AI-Assisted Software Test Case Generation: A Controlled Comparison of Prompt Designs", TITLE),
      Paragraph("Prompt Engineering &amp; Generative AI | Project Report", SUB),
-     Paragraph("[Student Name] | [Student ID] | [Date of Submission]", SUB)]
+     Paragraph("Youssef Samara (2355579) | Ahmet Arslan (2369128) | 11 December 2026", SUB)]
 
 s += [H("1. Introduction"),
       P("Writing functional test cases by hand is slow, and boundary conditions are easily missed. Large language "
